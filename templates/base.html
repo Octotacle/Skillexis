@@ -28,7 +28,6 @@
             --input-bg: #ffffff;
             --input-text: #111827;
         }
-
         [data-theme="dark"] {
             --bg: #0f172a;
             --text: #f8fafc;
@@ -40,7 +39,6 @@
             --input-text: #f8fafc;
             --primary-soft: #312e81;
         }
-
         * { font-family: 'Inter', -apple-system, sans-serif; }
         body {
             display: flex; flex-direction: column; min-height: 100vh;
@@ -48,8 +46,6 @@
             transition: background-color 0.3s, color 0.3s;
         }
         main { flex: 1; }
-        
-        /* ЗАКРЕПЛЕННЫЙ НАВБАР */
         .navbar-app { 
             background: var(--nav-bg); 
             border-bottom: 1px solid var(--border); 
@@ -64,12 +60,9 @@
         .navbar-app .nav-link:hover { color: var(--text) !important; background: var(--bg); }
         .navbar-app .nav-link.accent { color: var(--primary) !important; font-weight: 600; }
         .navbar-app .nav-link.accent:hover { background: var(--primary-soft); }
-
         .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; color: var(--text); }
         .vacancy-card { transition: transform .15s, box-shadow .15s; }
         .vacancy-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1) !important; }
-
-        /* Формы и поля ввода */
         .form-control, .form-select {
             background-color: var(--input-bg) !important; 
             color: var(--input-text) !important;
@@ -80,61 +73,42 @@
             box-shadow: 0 0 0 3px rgba(79,70,229,0.2) !important;
         }
         [data-theme="dark"] .form-control::placeholder { color: #64748b !important; }
-        
-        /* Убираем синие артефакты с текста (labels) */
         label { background: transparent !important; color: var(--text) !important; }
-
-        /* ЖЕСТКИЙ ФИКС ДЛЯ TOMSELECT В ТЕМНОЙ ТЕМЕ */
         [data-theme="dark"] .ts-wrapper .ts-control, 
         [data-theme="dark"] .ts-dropdown {
             background-color: var(--input-bg) !important;
             color: var(--text) !important;
             border-color: var(--border) !important;
         }
-        [data-theme="dark"] .ts-dropdown .option {
-            color: var(--text) !important;
-        }
+        [data-theme="dark"] .ts-dropdown .option { color: var(--text) !important; }
         [data-theme="dark"] .ts-dropdown .active {
             background-color: var(--primary-soft) !important;
             color: var(--primary) !important;
         }
-        [data-theme="dark"] .ts-control > input {
-            color: var(--text) !important;
-        }
-        [data-theme="dark"] .ts-dropdown .no-results {
-            color: var(--text-muted) !important;
-        }
-
+        [data-theme="dark"] .ts-control > input { color: var(--text) !important; }
+        [data-theme="dark"] .ts-dropdown .no-results { color: var(--text-muted) !important; }
         .btn-primary { background: var(--primary); border-color: var(--primary); font-weight: 500; color: #fff; }
         .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
         .btn-outline-primary { color: var(--primary); border-color: var(--primary); font-weight: 500; }
         .btn-outline-primary:hover { background: var(--primary); border-color: var(--primary); color: #fff; }
-
         .footer-app { background: var(--nav-bg); border-top: 1px solid var(--border); color: var(--text-muted); padding: 1.5rem 0; font-size: 0.875rem; }
-
         .level-display { display: inline-flex; gap: 4px; }
         .level-display span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--primary); display: block; }
         .level-display span.filled { background: var(--primary); }
-
         .level-picker { display: inline-flex; gap: 8px; }
         .level-picker .level-dot { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--primary); cursor: pointer; transition: all .15s; display: block; }
         .level-picker .level-dot:hover { background: var(--primary-soft); transform: scale(1.08); }
         .level-picker .level-dot.filled { background: var(--primary); }
-
-        /* Глобальные фиксы текста */
         .text-dark { color: var(--text) !important; }
         .text-muted { color: var(--text-muted) !important; }
         .bg-light { background-color: var(--bg) !important; border-color: var(--border) !important; }
-        
         [data-theme="dark"] .modal-content { background-color: var(--card-bg); color: var(--text); border: 1px solid var(--border); }
         [data-theme="dark"] .modal-header, [data-theme="dark"] .modal-footer { border-color: var(--border); }
         [data-theme="dark"] .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
         [data-theme="dark"] .list-group-item { background-color: var(--card-bg); color: var(--text); border-color: var(--border); }
-        
         .alert-danger { background-color: rgba(220, 38, 38, 0.1); color: #ef4444; border-color: rgba(220, 38, 38, 0.2); }
         .alert-warning { background-color: rgba(245, 158, 11, 0.1); color: #f59e0b; border-color: rgba(245, 158, 11, 0.2); }
         .alert-success { background-color: rgba(16, 185, 129, 0.1); color: #10b981; border-color: rgba(16, 185, 129, 0.2); }
-        
         [data-theme="dark"] .alert-danger { background-color: rgba(239, 68, 68, 0.15); color: #fca5a5; border-color: rgba(239, 68, 68, 0.3); }
         [data-theme="dark"] .alert-warning { background-color: rgba(245, 158, 11, 0.15); color: #fcd34d; border-color: rgba(245, 158, 11, 0.3); }
         [data-theme="dark"] .alert-success { background-color: rgba(16, 185, 129, 0.15); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.3); }

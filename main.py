@@ -7,6 +7,12 @@ from database import SessionLocal, Vacancy, VacancySkill, Skill, User, UserSkill
 from collections import Counter
 import hashlib, os
 import math
+import asyncio
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from contextlib import asynccontextmanager
+import time
+import parser as vac_parser
+import extract_skills
 
 EDU_LABELS = {
     0: "Не указано",
@@ -16,13 +22,63 @@ EDU_LABELS = {
     4: "Аспирантура",
 }
 
-app = FastAPI(title="IT Job Platform")
-app.add_middleware(SessionMiddleware, secret_key="change-me-please-12345")
+DATA_DIR = "/data" if os.path.exists("/data") else "."
+LAST_PARSE_FILE = os.path.join(DATA_DIR, "last_parse.txt")
 
-app.mount("/static", StaticFiles(directory="static"), name="static") 
+async def update_database():
+    print("Начинаем очистку старых вакансий...")
+    db = SessionLocal()
+    try:
+        db.query(VacancySkill).delete(synchronize_session=False)
+        db.query(Vacancy).delete(synchronize_session=False)
+        db.commit()
+    except Exception as e:
+        print(f"Ошибка при очистке: {e}")
+        db.rollback()
+    finally:
+        db.close()
+
+    print("Запускаем парсер...")
+    await vac_parser.main()
+    
+    print("Извлекаем навыки из новых вакансий...")
+    await asyncio.to_thread(extract_skills.main)
+    
+    with open(LAST_PARSE_FILE, "w") as f:
+        f.write(str(time.time()))
+    
+    print("База данных успешно обновлена!")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    scheduler = AsyncIOScheduler()
+    scheduler.add_job(update_database, 'interval', hours=12)
+    scheduler.start()
+
+    needs_update = False
+    if os.path.exists(LAST_PARSE_FILE):
+        with open(LAST_PARSE_FILE, "r") as f:
+            last_time = float(f.read().strip())
+            if time.time() - last_time > 43200:
+                needs_update = True
+    else:
+        needs_update = True
+
+    if needs_update:
+        print("База данных устарела или отсутствует. Запускаем фоновое обновление...")
+        asyncio.create_task(update_database())
+    else:
+        print("База данных актуальна. Обновление не требуется.")
+
+    yield
+
+    scheduler.shutdown()
+
+app = FastAPI(title="Skillexis", lifespan=lifespan)
+app.add_middleware(SessionMiddleware, secret_key=os.getenv("SECRET_KEY", "local-dev-key-123"))
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 templates = Jinja2Templates(directory="templates")
-
 
 def hash_password(p: str) -> str:
     salt = os.urandom(16)
@@ -35,7 +91,6 @@ def verify_password(p: str, h: str) -> bool:
         return hashlib.pbkdf2_hmac("sha256", p.encode(), bytes.fromhex(s), 100_000).hex() == k
     except Exception:
         return False
-
 
 def calculate_match_score(user_id, vacancy_id, db):
     user = db.query(User).filter(User.id == user_id).first()
@@ -74,7 +129,6 @@ def calculate_match_score(user_id, vacancy_id, db):
     exp_penalty = min(1.0, (user_exp + 1) / (vac_exp + 1))
     return round(base * exp_penalty, 1), missing
 
-
 def get_current_user(request: Request):
     uid = request.session.get("user_id")
     if not uid: return None
@@ -82,7 +136,6 @@ def get_current_user(request: Request):
     u = db.query(User).filter(User.id == uid).first()
     db.close()
     return u
-
 
 def get_recommendations(user_id, db):
     user_skill_ids = {us.skill_id for us in db.query(UserSkill).filter_by(user_id=user_id).all()}
@@ -100,16 +153,12 @@ def get_recommendations(user_id, db):
             result.append({"name": skill.name, "count": cnt})
     return result
 
-
-# ============ Landing ============
 @app.get("/", response_class=HTMLResponse)
 def landing(request: Request):
     user = get_current_user(request)
     return templates.TemplateResponse(request=request, name="landing.html",
                                        context={"user": user})
 
-
-# ============ Vacancies (server-rendered initial) ============
 @app.get("/vacancies", response_class=HTMLResponse)
 def vacancies_page(request: Request):
     user = get_current_user(request)
@@ -126,11 +175,10 @@ def vacancies_page(request: Request):
         "regions": regions,
     })
 
-# ============ API for real-time filters ============
 @app.get("/api/vacancies")
 def api_vacancies(
     request: Request,
-    min_score: float = 15, # Дефолт 15%
+    min_score: float = 15,
     show_insufficient_exp: str = "",
     show_insufficient_edu: str = "",
     salary_min: int = 0,
@@ -150,7 +198,6 @@ def api_vacancies(
 
     results = []
     for vac in db.query(Vacancy).all():
-        # Базовые фильтры
         if db.query(VacancySkill).filter_by(vacancy_id=vac.id).count() == 0:
             continue
         if not show_edu_flag and (user.education or 0) < (vac.education or 0):
@@ -158,14 +205,12 @@ def api_vacancies(
         if not show_exp_flag and (user.experience_years or 0) < (vac.experience_years or 0):
             continue
 
-        # Фильтр по зарплате
         v_salary = vac.salary_from or vac.salary_to or 0
         if salary_min > 0 and v_salary < salary_min:
             continue
         if salary_max > 0 and v_salary > salary_max:
             continue
 
-        # Поиск по названию или компании
         if search:
             search_lower = search.lower()
             title_match = search_lower in (vac.title or "").lower()
@@ -212,8 +257,6 @@ def api_vacancies(
         "pages": math.ceil(total / limit)
     }
 
-
-# ============ Auth ============
 @app.get("/register", response_class=HTMLResponse)
 def register_form(request: Request):
     user = get_current_user(request)
@@ -241,7 +284,6 @@ def register(request: Request,
     db.close()
     return RedirectResponse("/profile", status_code=303)
 
-
 @app.get("/login", response_class=HTMLResponse)
 def login_form(request: Request):
     user = get_current_user(request)
@@ -265,8 +307,6 @@ def logout(request: Request):
     request.session.clear()
     return RedirectResponse("/", status_code=303)
 
-
-# ============ Profile ============
 @app.get("/profile", response_class=HTMLResponse)
 def profile(request: Request):
     user = get_current_user(request)
@@ -290,7 +330,6 @@ def profile(request: Request):
         "avg_level": avg_level, "recommendations": recommendations,
         "edu_labels": EDU_LABELS,
     })
-
 
 @app.post("/profile/settings")
 def update_settings(request: Request,
@@ -338,7 +377,6 @@ def delete_skill(request: Request, user_skill_id: int = Form(...)):
     db.close()
     return RedirectResponse("/profile", status_code=303)
 
-
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=8080)

@@ -1,12 +1,14 @@
+import os
 from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, ForeignKey
 from sqlalchemy.orm import declarative_base, sessionmaker
 import datetime
 
-DATABASE_URL = "sqlite:///./job_platform.db"
+DATA_DIR = "/data" if os.path.exists("/data") else "."
+DATABASE_URL = f"sqlite:///{DATA_DIR}/job_platform.db"
+
 engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
-
 
 class User(Base):
     __tablename__ = "users"
@@ -15,9 +17,8 @@ class User(Base):
     name = Column(String)
     password_hash = Column(String)
     experience_years = Column(Integer, default=0)
-    education = Column(Integer, default=1)   # 0..4
+    education = Column(Integer, default=1)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
-
 
 class Skill(Base):
     __tablename__ = "skills"
@@ -25,14 +26,12 @@ class Skill(Base):
     name = Column(String, unique=True, index=True)
     aliases = Column(String)
 
-
 class UserSkill(Base):
     __tablename__ = "user_skills"
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), index=True)
     skill_id = Column(Integer, ForeignKey("skills.id"), index=True)
     level = Column(Integer, default=1)
-
 
 class Vacancy(Base):
     __tablename__ = "vacancies"
@@ -48,9 +47,8 @@ class Vacancy(Base):
     url = Column(String)
     raw_json = Column(Text, nullable=True)
     experience_years = Column(Integer, default=0)
-    education = Column(Integer, default=0)   # 0..4
+    education = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
-
 
 class VacancySkill(Base):
     __tablename__ = "vacancy_skills"
@@ -58,6 +56,5 @@ class VacancySkill(Base):
     vacancy_id = Column(Integer, ForeignKey("vacancies.id"), index=True)
     skill_id = Column(Integer, ForeignKey("skills.id"), index=True)
     min_level = Column(Integer, default=3)
-
 
 Base.metadata.create_all(bind=engine)

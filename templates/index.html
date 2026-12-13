@@ -2,14 +2,11 @@
 {% block title %}Вакансии — Skillexis{% endblock %}
 {% block content %}
 <div class="container py-4">
-  
-  <!-- Шапка с тултипом -->
   <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
       <h2 class="fw-bold mb-1">Вакансии</h2>
       <p class="text-muted mb-0">
         Подобраны для {{ user.name }} · <span id="countBadge" class="fw-bold">0</span>
-        <!-- Тултип с формулой -->
         <span class="ms-2" style="cursor: pointer;" data-bs-toggle="tooltip" data-bs-placement="right" title="MatchScore рассчитывается индивидуально. Формула: (Сумма уровней ваших совпавших навыков / Общее кол-во требуемых навыков × 5) × 100%. Если указанный в вакансии опыт выше вашего, итоговый процент автоматически снижается.">
           <i class="bi bi-info-circle text-primary" style="font-size: 1.1rem;"></i>
         </span>
@@ -17,7 +14,6 @@
     </div>
   </div>
 
-  <!-- Фильтры -->
   <div class="card mb-4 shadow-sm border-0" style="background: var(--card-bg); box-shadow: 0 4px 15px rgba(0,0,0,0.05) !important;">
     <div class="card-body">
       <div class="row g-4 align-items-center">
@@ -42,7 +38,6 @@
         </div>
       </div>
 
-      <!-- Скрытый блок расширенных фильтров (ровно 12 колонок) -->
       <div class="collapse mt-3 pt-3 border-top" id="advancedFilters">
         <div class="row g-3">
           <div class="col-md-3">
@@ -74,13 +69,11 @@
     </div>
   </div>
 
-  <!-- Индикатор загрузки -->
   <div id="loadingSpinner" class="text-center py-5 d-none">
     <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
     <h5 class="text-muted">Загружаем вакансии...</h5>
   </div>
 
-  <!-- Список вакансий -->
   <div id="vacanciesContainer" class="row"></div>
   
   <div id="emptyState" class="text-center py-5 d-none">
@@ -89,7 +82,6 @@
     <p class="text-muted small">Попробуйте изменить фильтры или снизить минимальное соответствие.</p>
   </div>
 
-  <!-- Кнопка "Показать еще" -->
   <div class="text-center mt-4 mb-5">
     <button id="loadMoreBtn" class="btn btn-outline-primary px-5 py-2 d-none" onclick="loadVacancies(false)">
       Показать ещё
@@ -97,7 +89,6 @@
   </div>
 </div>
 
-<!-- Модальное окно -->
 <div class="modal fade" id="vacancyModal" tabindex="-1">
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content">
@@ -168,7 +159,6 @@ function renderVacancy(v, index) {
             <div class="card vacancy-card" style="cursor: pointer;" onclick="openModal(${index})">
                 <div class="card-body p-4">
                     <div class="d-flex justify-content-between align-items-start mb-2">
-                        <!-- Обертка с min-width: 0 и text-truncate предотвращает растягивание -->
                         <div style="min-width: 0;" class="me-3">
                             <h5 class="card-title mb-1 text-truncate" style="color:var(--primary); font-weight:700; font-size: 1.25rem;" title="${v.title}">${v.title}</h5>
                             <h6 class="text-muted mb-0 text-truncate" title="${v.company}">${v.company}</h6>
@@ -208,7 +198,6 @@ function openModal(index) {
         <div class="col-md-4">
             <div class="p-3 bg-light rounded border">
                 <div class="text-muted small mb-1">Регион</div>
-                <!-- Добавили title, чтобы длинное название региона обрезалось троеточием, но его можно было прочитать при наведении -->
                 <div class="fw-bold text-truncate" title="${v.region_name}">${v.region_name}</div>
             </div>
         </div>
@@ -310,7 +299,6 @@ function resetFilters() {
     loadVacancies(true);
 }
 
-// Инициализация тултипа
 var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
 var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
     return new bootstrap.Tooltip(tooltipTriggerEl)

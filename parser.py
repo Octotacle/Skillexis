@@ -5,7 +5,7 @@ import json
 import math
 
 BASE_URL = "http://opendata.trudvsem.ru/api/v1/vacancies"
-# Список ключевых слов для поиска
+
 SEARCH_TEXTS = [
     "программист", "разработчик", "developer", "programmer",
     "инженер-программист", "software engineer", "frontend", 
@@ -15,7 +15,6 @@ PAGE_SIZE = 100
 REQUEST_DELAY = 1.0
 MAX_RETRIES = 3
 TIMEOUT = httpx.Timeout(connect=10.0, read=60.0, write=10.0, pool=10.0)
-
 
 async def _get_json(params: dict):
     for attempt in range(1, MAX_RETRIES + 1):
@@ -29,15 +28,12 @@ async def _get_json(params: dict):
         await asyncio.sleep(attempt * 2)
     return None
 
-
 async def get_total_count(text: str) -> int:
     data = await _get_json({"text": text, "limit": 1, "offset": 0})
     return int(data.get("meta", {}).get("total", 0)) if data else 0
 
-
 async def fetch_page(text: str, offset: int) -> dict | None:
     return await _get_json({"text": text, "limit": PAGE_SIZE, "offset": offset})
-
 
 def save_to_db(data: dict) -> int:
     db = SessionLocal()
@@ -72,6 +68,7 @@ def save_to_db(data: dict) -> int:
         new_vac = Vacancy(
             source="trudvsem", external_id=ext_id,
             title=vac.get("job-name"), company=vac.get("company", {}).get("name"),
+            region_name=vac.get("region", {}).get("name"),
             salary_from=salary_from, salary_to=salary_to,
             description=f"Требования: {vac.get('requirements', '')} Обязанности: {vac.get('duty', '')}".strip(),
             url=vac.get("vac_url"), raw_json=json.dumps(item, ensure_ascii=False),
@@ -82,26 +79,21 @@ def save_to_db(data: dict) -> int:
     db.commit(); db.close()
     return saved
 
-
 async def main():
     grand_total = 0
     for text in SEARCH_TEXTS:
-        print(f"\n🔍 Ищем по запросу: «{text}»...")
+        print(f"\nИщем по запросу: «{text}»...")
         total = await get_total_count(text)
         if total == 0: continue
-
         pages = math.ceil(total / PAGE_SIZE)
-        print(f"📊 Найдено: {total} → {pages} стр.")
-
         for page_idx in range(pages):
             data = await fetch_page(text, page_idx)
             if data:
                 saved = save_to_db(data)
                 grand_total += saved
-                print(f"  📄 Стр {page_idx + 1}/{pages}: +{saved} (всего {grand_total})")
             await asyncio.sleep(REQUEST_DELAY)
-
-    print(f"\n🎉 Сбор завершён. Добавлено новых: {grand_total}")
+    print(f"\nСбор завершён. Добавлено новых: {grand_total}")
+    return grand_total
 
 if __name__ == "__main__":
     asyncio.run(main())

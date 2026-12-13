@@ -6,7 +6,6 @@
 {% block content %}
 <div class="container py-4">
 
-  <!-- Header -->
   <div class="card mb-4">
     <div class="card-body d-flex align-items-center">
       <div class="rounded-circle d-flex align-items-center justify-content-center me-4"
@@ -21,7 +20,6 @@
     </div>
   </div>
 
-  <!-- Stats -->
   <div class="row g-3 mb-4">
     <div class="col-md-3">
       <div class="card">
@@ -58,7 +56,6 @@
   </div>
 
   <div class="row g-4">
-    <!-- Настройки -->
     <div class="col-md-5">
       <div class="card h-100">
         <div class="card-body">
@@ -87,7 +84,6 @@
       </div>
     </div>
 
-    <!-- Рекомендации -->
     <div class="col-md-7">
       <div class="card h-100">
         <div class="card-body">
@@ -113,7 +109,6 @@
     </div>
   </div>
 
-  <!-- Навыки -->
   <div class="card mt-4">
     <div class="card-body">
       <div class="d-flex justify-content-between align-items-center mb-3">
@@ -144,7 +139,6 @@
           </div>
         </div>
 
-        <!-- Модалка редактирования -->
         <div class="modal fade" id="editModal{{ s.id }}" tabindex="-1">
           <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
@@ -183,7 +177,6 @@
 
 </div>
 
-<!-- Модалка добавления навыка -->
 <div class="modal fade" id="addSkillModal" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
@@ -221,7 +214,6 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
 <script>
-// Кнопки плюс/минус опыта
 function stepExp(delta) {
     const input = document.getElementById('expInput');
     let val = parseInt(input.value) || 0;
@@ -231,7 +223,6 @@ function stepExp(delta) {
     input.value = val;
 }
 
-// Красивое и надежное управление кружочками
 function selectLevel(element, value) {
     const picker = element.closest('.level-picker');
     const dots = picker.querySelectorAll('.level-dot');
@@ -244,7 +235,6 @@ function selectLevel(element, value) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Инициализация поиска навыков (TomSelect)
     new TomSelect("#skillSelect", {
         create: false,
         allowEmptyOption: true,
@@ -256,7 +246,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Инициализация начального закрашивания кружочков
     document.querySelectorAll('.level-picker').forEach(picker => {
         const input = picker.querySelector('input[type="hidden"]');
         const initialValue = parseInt(input.value) || 3;
