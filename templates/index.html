@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+{% block title %}Вакансии — Skillexis{% endblock %}
+{% block content %}
+<div class="container py-4">
+  
+  <!-- Шапка с тултипом -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h2 class="fw-bold mb-1">Вакансии</h2>
+      <p class="text-muted mb-0">
+        Подобраны для {{ user.name }} · <span id="countBadge" class="fw-bold">0</span>
+        <!-- Тултип с формулой -->
+        <span class="ms-2" style="cursor: pointer;" data-bs-toggle="tooltip" data-bs-placement="right" title="MatchScore рассчитывается индивидуально. Формула: (Сумма уровней ваших совпавших навыков / Общее кол-во требуемых навыков × 5) × 100%. Если указанный в вакансии опыт выше вашего, итоговый процент автоматически снижается.">
+          <i class="bi bi-info-circle text-primary" style="font-size: 1.1rem;"></i>
+        </span>
+      </p>
+    </div>
+  </div>
+
+  <!-- Фильтры -->
+  <div class="card mb-4 shadow-sm border-0" style="background: var(--card-bg); box-shadow: 0 4px 15px rgba(0,0,0,0.05) !important;">
+    <div class="card-body">
+      <div class="row g-4 align-items-center">
+        <div class="col-md-5">
+          <label class="form-label fw-semibold">Минимальное соответствие: <span id="scoreLabel" class="text-primary">15</span>%</label>
+          <input type="range" id="minScore" min="0" max="100" step="5" value="15" class="form-range">
+        </div>
+        <div class="col-md-7">
+          <div class="d-flex flex-wrap gap-3 justify-content-md-end">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="showExp">
+              <label class="form-check-label" for="showExp">С недостатком опыта</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="showEdu">
+              <label class="form-check-label" for="showEdu">С недостатком образования</label>
+            </div>
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#advancedFilters">
+              <i class="bi bi-sliders"></i> Расширенные
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Скрытый блок расширенных фильтров (ровно 12 колонок) -->
+      <div class="collapse mt-3 pt-3 border-top" id="advancedFilters">
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label class="form-label">Поиск</label>
+            <input type="text" id="searchQuery" class="form-control" placeholder="Python, Яндекс...">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">ЗП от (₽)</label>
+            <input type="number" id="salaryMin" class="form-control" placeholder="0">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">ЗП до (₽)</label>
+            <input type="number" id="salaryMax" class="form-control" placeholder="200000">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Регион</label>
+            <select id="regionSelect" class="form-select">
+                <option value="">Все регионы</option>
+                {% for r in regions %}
+                    <option value="{{ r }}">{{ r }}</option>
+                {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-2 d-flex align-items-end">
+            <button class="btn btn-outline-danger w-100" onclick="resetFilters()">Сбросить</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Индикатор загрузки -->
+  <div id="loadingSpinner" class="text-center py-5 d-none">
+    <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
+    <h5 class="text-muted">Загружаем вакансии...</h5>
+  </div>
+
+  <!-- Список вакансий -->
+  <div id="vacanciesContainer" class="row"></div>
+  
+  <div id="emptyState" class="text-center py-5 d-none">
+    <i class="bi bi-search text-muted" style="font-size: 3rem;"></i>
+    <h5 class="text-muted mt-3">Ничего не найдено</h5>
+    <p class="text-muted small">Попробуйте изменить фильтры или снизить минимальное соответствие.</p>
+  </div>
+
+  <!-- Кнопка "Показать еще" -->
+  <div class="text-center mt-4 mb-5">
+    <button id="loadMoreBtn" class="btn btn-outline-primary px-5 py-2 d-none" onclick="loadVacancies(false)">
+      Показать ещё
+    </button>
+  </div>
+</div>
+
+<!-- Модальное окно -->
+<div class="modal fade" id="vacancyModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header border-bottom-0 pb-0">
+        <h4 class="modal-title fw-bold text-primary" id="modalTitle"></h4>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <h6 class="text-muted mb-4" id="modalCompany"></h6>
+        <div class="row mb-4 g-3" id="modalInfo"></div>
+        <div id="modalDescription"></div>
+      </div>
+      <div class="modal-footer border-top-0">
+        <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Закрыть</button>
+        <a href="#" id="modalLink" target="_blank" class="btn btn-primary px-4">Перейти к вакансии</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const EDU_LABELS = {{ edu_labels | tojson }};
+let allVacancies = [];
+let currentPage = 1;
+let isLoading = false;
+
+function formatSalary(from, to) {
+    if (!from && !to) return 'не указана';
+    if (from && to) {
+        if (from === to) return `${from.toLocaleString('ru-RU')} ₽`;
+        return `от ${from.toLocaleString('ru-RU')} до ${to.toLocaleString('ru-RU')} ₽`;
+    }
+    if (from) return `от ${from.toLocaleString('ru-RU')} ₽`;
+    return `до ${to.toLocaleString('ru-RU')} ₽`;
+}
+
+function formatDescription(text) {
+    if (!text) return '<span class="text-muted">Описание отсутствует.</span>';
+    let html = text
+        .replace(/Требования:/gi, '<br><br><h6 class="fw-bold text-primary mt-3 mb-2">Требования:</h6>')
+        .replace(/Обязанности:/gi, '<br><br><h6 class="fw-bold text-primary mt-3 mb-2">Обязанности:</h6>')
+        .replace(/(?<!^|\n)(\d+\.\s)/g, '<br><span class="ms-2 fw-bold">$1</span>')
+        .replace(/(?<!^|\n)(\s[-•]\s)/g, '<br><span class="ms-3 text-primary">•</span>');
+    html = html.replace(/^(<br\s*\/?>)+/, '');
+    return `<div class="bg-light p-4 rounded border" style="line-height: 1.7; font-size: 0.95rem; max-height: 50vh; overflow-y: auto;">${html}</div>`;
+}
+
+function renderVacancy(v, index) {
+    const scoreClass = v.score >= 70 ? 'bg-success' : v.score >= 40 ? 'bg-warning text-dark' : 'bg-secondary';
+    const salaryStr = formatSalary(v.salary_from, v.salary_to);
+
+    let warnBlock = '';
+    if (v.experience_years > 0 && v.user_exp < v.experience_years) {
+        warnBlock += `<span class="badge bg-warning text-dark me-2 mt-2"><i class="bi bi-exclamation-triangle me-1"></i>Нужен опыт от ${v.experience_years} лет</span>`;
+    }
+    if (v.education > 0 && v.user_edu < v.education) {
+        warnBlock += `<span class="badge bg-warning text-dark me-2 mt-2"><i class="bi bi-mortarboard me-1"></i>Нужно образование: ${EDU_LABELS[v.education]}</span>`;
+    }
+
+    const missingBlock = (v.missing && v.missing.length)
+        ? `<div class="alert alert-danger py-2 px-3 mb-0 mt-3 small text-break"><b>Не хватает:</b> ${v.missing.join('; ')}</div>`
+        : `<div class="alert alert-success py-2 px-3 mb-0 mt-3 small"><i class="bi bi-check-circle me-1"></i>Все требуемые навыки есть</div>`;
+
+    return `
+        <div class="col-12 mb-3">
+            <div class="card vacancy-card" style="cursor: pointer;" onclick="openModal(${index})">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <!-- Обертка с min-width: 0 и text-truncate предотвращает растягивание -->
+                        <div style="min-width: 0;" class="me-3">
+                            <h5 class="card-title mb-1 text-truncate" style="color:var(--primary); font-weight:700; font-size: 1.25rem;" title="${v.title}">${v.title}</h5>
+                            <h6 class="text-muted mb-0 text-truncate" title="${v.company}">${v.company}</h6>
+                        </div>
+                        <span class="badge ${scoreClass} fs-6 flex-shrink-0">${v.score}%</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-4 mb-2 mt-3 small">
+                        <span><i class="bi bi-currency-exchange text-muted me-1"></i><b>Зарплата:</b> ${salaryStr}</span>
+                        ${v.experience_years > 0 ? `<span><i class="bi bi-briefcase text-muted me-1"></i><b>Опыт:</b> от ${v.experience_years} лет</span>` : ''}
+                        ${v.region_name ? `<span><i class="bi bi-geo-alt text-muted me-1"></i><b>Регион:</b> ${v.region_name}</span>` : ''}
+                    </div>
+                    <div class="d-flex flex-wrap">${warnBlock}</div>
+                    ${missingBlock}
+                </div>
+            </div>
+        </div>`;
+}
+
+function openModal(index) {
+    const v = allVacancies[index];
+    document.getElementById('modalTitle').innerText = v.title;
+    document.getElementById('modalCompany').innerText = v.company;
+    
+    document.getElementById('modalInfo').innerHTML = `
+        <div class="col-md-4">
+            <div class="p-3 bg-light rounded border">
+                <div class="text-muted small mb-1">Зарплата</div>
+                <div class="fw-bold">${formatSalary(v.salary_from, v.salary_to)}</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-3 bg-light rounded border">
+                <div class="text-muted small mb-1">Опыт работы</div>
+                <div class="fw-bold">${v.experience_years > 0 ? `от ${v.experience_years} лет` : 'Не требуется'}</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-3 bg-light rounded border">
+                <div class="text-muted small mb-1">Регион</div>
+                <!-- Добавили title, чтобы длинное название региона обрезалось троеточием, но его можно было прочитать при наведении -->
+                <div class="fw-bold text-truncate" title="${v.region_name}">${v.region_name}</div>
+            </div>
+        </div>
+    `;
+    document.getElementById('modalDescription').innerHTML = formatDescription(v.description);
+    document.getElementById('modalLink').href = v.url;
+    new bootstrap.Modal(document.getElementById('vacancyModal')).show();
+}
+
+async function loadVacancies(reset = true) {
+    if (isLoading) return;
+    isLoading = true;
+    
+    const spinner = document.getElementById('loadingSpinner');
+    const container = document.getElementById('vacanciesContainer');
+    const btn = document.getElementById('loadMoreBtn');
+
+    if (reset) {
+        currentPage = 1;
+        allVacancies = [];
+        container.innerHTML = '';
+        spinner.classList.remove('d-none');
+        container.classList.add('d-none');
+        document.getElementById('emptyState').classList.add('d-none');
+    } else {
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Загрузка...';
+        btn.disabled = true;
+    }
+
+    const params = new URLSearchParams();
+    params.set('min_score', document.getElementById('minScore').value);
+    params.set('show_insufficient_exp', document.getElementById('showExp').checked ? 'on' : '');
+    params.set('show_insufficient_edu', document.getElementById('showEdu').checked ? 'on' : '');
+    params.set('salary_min', document.getElementById('salaryMin').value || 0);
+    params.set('salary_max', document.getElementById('salaryMax').value || 0);
+    params.set('search', document.getElementById('searchQuery').value);
+    params.set('region', document.getElementById('regionSelect').value);
+    params.set('page', currentPage);
+    params.set('limit', 20);
+
+    try {
+        const res = await fetch('/api/vacancies?' + params.toString());
+        if (res.status === 401) { window.location.href = '/login'; return; }
+        const data = await res.json();
+        
+        const newVacs = data.vacancies || [];
+        const startIndex = allVacancies.length;
+        allVacancies = allVacancies.concat(newVacs);
+
+        document.getElementById('countBadge').textContent = `найдено ${data.total}`;
+        
+        const html = newVacs.map((v, i) => renderVacancy(v, startIndex + i)).join('');
+        container.insertAdjacentHTML('beforeend', html);
+        
+        spinner.classList.add('d-none');
+        container.classList.remove('d-none');
+        
+        if (allVacancies.length === 0) {
+            document.getElementById('emptyState').classList.remove('d-none');
+        }
+
+        if (currentPage < data.pages) {
+            btn.classList.remove('d-none');
+        } else {
+            btn.classList.add('d-none');
+        }
+        currentPage++;
+    } finally {
+        isLoading = false;
+        btn.innerHTML = 'Показать ещё';
+        btn.disabled = false;
+    }
+}
+
+let debounce;
+function scheduleReset() {
+    clearTimeout(debounce);
+    debounce = setTimeout(() => loadVacancies(true), 400);
+}
+
+document.getElementById('minScore').addEventListener('input', (e) => {
+    document.getElementById('scoreLabel').textContent = e.target.value;
+    scheduleReset();
+});
+['showExp', 'showEdu', 'searchQuery', 'salaryMin', 'salaryMax', 'regionSelect'].forEach(id => {
+    document.getElementById(id).addEventListener('input', scheduleReset);
+    document.getElementById(id).addEventListener('change', scheduleReset);
+});
+
+function resetFilters() {
+    document.getElementById('minScore').value = 15;
+    document.getElementById('scoreLabel').textContent = 15;
+    document.getElementById('showExp').checked = false;
+    document.getElementById('showEdu').checked = false;
+    document.getElementById('searchQuery').value = '';
+    document.getElementById('salaryMin').value = '';
+    document.getElementById('salaryMax').value = '';
+    document.getElementById('regionSelect').value = '';
+    loadVacancies(true);
+}
+
+// Инициализация тултипа
+var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+    return new bootstrap.Tooltip(tooltipTriggerEl)
+})
+
+loadVacancies(true);
+</script>
+{% endblock %}

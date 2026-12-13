@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% block title %}Профиль — Skillexis{% endblock %}
+{% block head %}
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+{% endblock %}
+{% block content %}
+<div class="container py-4">
+
+  <!-- Header -->
+  <div class="card mb-4">
+    <div class="card-body d-flex align-items-center">
+      <div class="rounded-circle d-flex align-items-center justify-content-center me-4"
+           style="width:80px;height:80px;background:var(--primary);color:#fff;font-size:2rem;font-weight:700;">
+        {{ user.name[0]|upper }}
+      </div>
+      <div class="flex-grow-1">
+        <h2 class="fw-bold mb-1">{{ user.name }}</h2>
+        <p class="text-muted mb-0">{{ user.email }}</p>
+      </div>
+      <a href="/logout" class="btn btn-outline-secondary">Выйти</a>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="card">
+        <div class="card-body text-center">
+          <div class="fs-2 fw-bold" style="color:var(--primary);">{{ my_skills|length }}</div>
+          <div class="text-muted small">навыков</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card">
+        <div class="card-body text-center">
+          <div class="fs-2 fw-bold" style="color:var(--primary);">{{ avg_level }}</div>
+          <div class="text-muted small">средний уровень</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card">
+        <div class="card-body text-center">
+          <div class="fs-2 fw-bold" style="color:var(--primary);">{{ user.experience_years }}</div>
+          <div class="text-muted small">лет опыта</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card">
+        <div class="card-body text-center">
+          <div class="fs-5 fw-bold" style="color:var(--primary);">{{ edu_labels[user.education] }}</div>
+          <div class="text-muted small">образование</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Настройки -->
+    <div class="col-md-5">
+      <div class="card h-100">
+        <div class="card-body">
+          <h5 class="fw-bold mb-3"><i class="bi bi-gear me-2"></i>Опыт и образование</h5>
+            <form method="post" action="/profile/settings">
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">Опыт работы в IT (лет)</label>
+                    <div class="input-group">
+                        <button class="btn btn-outline-secondary" type="button" onclick="stepExp(-1)">−</button>
+                        <input class="form-control text-center fw-bold" type="number" id="expInput" name="experience_years"
+                              min="0" max="30" value="{{ user.experience_years }}" readonly>
+                        <button class="btn btn-outline-secondary" type="button" onclick="stepExp(1)">+</button>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Образование</label>
+                    <select class="form-select" name="education">
+                        {% for val, label in edu_labels.items() %}
+                            <option value="{{ val }}" {% if user.education == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button class="btn btn-primary w-100">Сохранить</button>
+            </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Рекомендации -->
+    <div class="col-md-7">
+      <div class="card h-100">
+        <div class="card-body">
+          <h5 class="fw-bold mb-3"><i class="bi bi-lightbulb me-2"></i>Рекомендуем изучить</h5>
+          {% if recommendations %}
+            <p class="text-muted small mb-3">Эти навыки чаще всего требуются в вакансиях, к которым вы близки:</p>
+            <ul class="list-group list-group-flush">
+              {% for r in recommendations %}
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <span class="fw-semibold">{{ r.name }}</span>
+                  <span class="fw-semibold" style="color: var(--primary); font-size: 0.9rem;">в {{ r.count }} вакансиях</span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <div class="text-center text-muted py-4">
+              <div class="fs-1 mb-2">✨</div>
+              <p class="mb-0">Пока нечего рекомендовать — добавьте больше навыков или откройте вакансии, чтобы получить рекомендации.</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Навыки -->
+  <div class="card mt-4">
+    <div class="card-body">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0"><i class="bi bi-tools me-2"></i>Мои навыки</h5>
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addSkillModal">
+          + Добавить навык
+        </button>
+      </div>
+
+      {% if my_skills %}
+        {% for s in my_skills %}
+        <div class="d-flex justify-content-between align-items-center py-3" style="border-bottom:1px solid var(--border);">
+          <div class="d-flex align-items-center">
+            <span class="fw-semibold me-4" style="min-width:150px; color: var(--text);">{{ s.name }}</span>
+            <div class="level-display">
+              {% for i in range(1,6) %}
+                <span class="{% if i <= s.level %}filled{% endif %}"></span>
+              {% endfor %}
+            </div>
+          </div>
+          <div>
+            <button class="btn btn-sm btn-outline-primary me-1"
+                    data-bs-toggle="modal" data-bs-target="#editModal{{ s.id }}">Изменить</button>
+            <form method="post" action="/profile/skills/delete" class="d-inline">
+              <input type="hidden" name="user_skill_id" value="{{ s.id }}">
+              <button class="btn btn-sm btn-outline-danger">Удалить</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Модалка редактирования -->
+        <div class="modal fade" id="editModal{{ s.id }}" tabindex="-1">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+              <form method="post" action="/profile/skills/update">
+                <div class="modal-header border-0">
+                  <h5 class="modal-title fw-bold">Уровень: {{ s.name }}</h5>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                  <input type="hidden" name="user_skill_id" value="{{ s.id }}">
+                  <div class="level-picker justify-content-center">
+                      {% for i in range(1,6) %}
+                          <span class="level-dot" data-value="{{ i }}" onclick="selectLevel(this, {{ i }})"></span>
+                      {% endfor %}
+                      <input type="hidden" name="level" value="{{ s.level }}">
+                  </div>
+                  <p class="text-muted small mt-3 mb-0">1 — слышал, 5 — эксперт</p>
+                </div>
+                <div class="modal-footer border-0">
+                  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                  <button class="btn btn-primary">Сохранить</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="text-center text-muted py-5">
+          <div class="fs-1 mb-2">📭</div>
+          <p class="mb-0">Пока не добавлено ни одного навыка</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+
+<!-- Модалка добавления навыка -->
+<div class="modal fade" id="addSkillModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="/profile/skills/add">
+        <div class="modal-header border-0">
+          <h5 class="modal-title fw-bold">Добавить навык</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <label class="form-label fw-semibold">Навык</label>
+          <select id="skillSelect" class="form-select mb-4" name="skill_id" required placeholder="Начните вводить название...">
+            <option value=""></option>
+            {% for s in all_skills %}
+              <option value="{{ s.id }}">{{ s.name }}</option>
+            {% endfor %}
+          </select>
+          
+          <label class="form-label fw-semibold">Уровень владения</label>
+          <div class="level-picker justify-content-center">
+            {% for i in range(1,6) %}
+              <span class="level-dot" data-value="{{ i }}" onclick="selectLevel(this, {{ i }})"></span>
+            {% endfor %}
+            <input type="hidden" name="level" value="3">
+          </div>
+          <p class="text-muted small text-center mt-3 mb-0">1 — слышал, 5 — эксперт</p>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+          <button class="btn btn-success">Добавить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
+<script>
+// Кнопки плюс/минус опыта
+function stepExp(delta) {
+    const input = document.getElementById('expInput');
+    let val = parseInt(input.value) || 0;
+    val += delta;
+    if (val < 0) val = 0;
+    if (val > 30) val = 30;
+    input.value = val;
+}
+
+// Красивое и надежное управление кружочками
+function selectLevel(element, value) {
+    const picker = element.closest('.level-picker');
+    const dots = picker.querySelectorAll('.level-dot');
+    dots.forEach((dot, index) => {
+        if (index < value) dot.classList.add('filled');
+        else dot.classList.remove('filled');
+    });
+    const input = picker.querySelector('input[type="hidden"]');
+    if (input) input.value = value;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Инициализация поиска навыков (TomSelect)
+    new TomSelect("#skillSelect", {
+        create: false,
+        allowEmptyOption: true,
+        sortField: { field: "text", direction: "asc" },
+        render: {
+            no_results: function(data, escape) {
+                return '<div class="no-results p-2 text-muted">Ничего не найдено</div>';
+            }
+        }
+    });
+
+    // Инициализация начального закрашивания кружочков
+    document.querySelectorAll('.level-picker').forEach(picker => {
+        const input = picker.querySelector('input[type="hidden"]');
+        const initialValue = parseInt(input.value) || 3;
+        
+        const dots = picker.querySelectorAll('.level-dot');
+        dots.forEach((dot, index) => {
+            if (index < initialValue) dot.classList.add('filled');
+        });
+    });
+});
+</script>
+{% endblock %}
+
+{% endblock %}

@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}Skillexis — найди работу по своим навыкам{% endblock %}
+{% block head %}
+<style>
+.hero {
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    color: white; padding: 6rem 0 5rem; position: relative; overflow: hidden;
+}
+.hero::after {
+    content: ""; position: absolute; top: -50%; right: -10%;
+    width: 600px; height: 600px; background: rgba(255,255,255,0.08);
+    border-radius: 50%;
+}
+.hero h1 { font-size: 3.2rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+.hero p { font-size: 1.2rem; opacity: 0.9; max-width: 640px; }
+
+/* Карточки фич теперь используют цвета темы */
+.feature-card {
+    background: var(--card-bg); 
+    border-radius: 16px; padding: 2rem;
+    border: 1px solid var(--border); height: 100%;
+    transition: transform .2s, box-shadow .2s;
+    color: var(--text);
+}
+.feature-card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px rgba(0,0,0,0.08); }
+.feature-card .text-muted { color: var(--text-muted) !important; }
+.feature-icon {
+    width: 64px; height: 64px; border-radius: 14px;
+    background: var(--primary-soft); color: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2rem; margin-bottom: 1.5rem;
+}
+.step-num {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: var(--primary); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 1.1rem;
+}
+.stat-num { font-size: 2.5rem; font-weight: 800; color: var(--primary); }
+.cta-block {
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    color: white; border-radius: 24px; padding: 4rem 2rem; text-align: center;
+}
+</style>
+{% endblock %}
+{% block content %}
+
+<!-- HERO -->
+<section class="hero">
+  <div class="container position-relative" style="z-index:2;">
+    <div class="text-center">
+      <h1 class="mb-4">Skillexis:<br>работа, к которой ты готов</h1>
+      <p class="mx-auto mb-5">
+        Платформа объединяет IT-вакансии из открытых источников и сопоставляет их
+        с твоим профилем навыков. Узнай, чего не хватает — и расти быстрее.
+      </p>
+      {% if user %}
+        <a href="/vacancies" class="btn btn-light btn-lg px-5 py-3 fw-semibold" style="color:#4f46e5;">
+          Смотреть вакансии →
+        </a>
+      {% else %}
+        <a href="/register" class="btn btn-light btn-lg px-5 py-3 fw-semibold" style="color:#4f46e5;">
+          Зарегистрироваться →
+        </a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="py-5" style="background: var(--bg);">
+  <div class="container">
+    <h2 class="text-center mb-5 fw-bold" style="color: var(--text);">Что умеет платформа</h2>
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="feature-card">
+          <div class="feature-icon"><i class="bi bi-search"></i></div>
+          <h4 class="fw-bold mb-3">Умный поиск вакансий</h4>
+          <p class="text-muted mb-0">
+            Автоматическая агрегация IT-вакансий из государственных open-data API
+            и коммерческих источников. Все данные нормализуются и хранятся в
+            единой базе с фильтрами по зарплате, опыту и образованию.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="feature-card">
+          <div class="feature-icon"><i class="bi bi-bar-chart"></i></div>
+          <h4 class="fw-bold mb-3">Match Score</h4>
+          <p class="text-muted mb-0">
+            Взвешенный показатель соответствия: учитывает уровень владения
+            каждым навыком (от 1 до 5) и штрафует за недостаток опыта работы
+            относительно требований вакансии.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="feature-card">
+          <div class="feature-icon"><i class="bi bi-bullseye"></i></div>
+          <h4 class="fw-bold mb-3">Пробелы в навыках</h4>
+          <p class="text-muted mb-0">
+            Для каждой вакансии платформа показывает конкретные технологии,
+            которых не хватает. А в профиле — персональные рекомендации:
+            что изучить, чтобы получить больше подходящих предложений.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="py-5" style="background: var(--card-bg); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+  <div class="container">
+    <h2 class="text-center mb-5 fw-bold" style="color: var(--text);">Как это работает</h2>
+    <div class="row g-4 text-center">
+      <div class="col-md-3">
+        <div class="step-num mx-auto mb-3">1</div>
+        <h5 class="fw-bold" style="color: var(--text);">Регистрация</h5>
+        <p class="text-muted small">Создай аккаунт и укажи свой опыт и образование</p>
+      </div>
+      <div class="col-md-3">
+        <div class="step-num mx-auto mb-3">2</div>
+        <h5 class="fw-bold" style="color: var(--text);">Профиль навыков</h5>
+        <p class="text-muted small">Отметь технологии, которые знаешь, и оцени уровень</p>
+      </div>
+      <div class="col-md-3">
+        <div class="step-num mx-auto mb-3">3</div>
+        <h5 class="fw-bold" style="color: var(--text);">Подбор вакансий</h5>
+        <p class="text-muted small">Получи список с процентом соответствия для каждой</p>
+      </div>
+      <div class="col-md-3">
+        <div class="step-num mx-auto mb-3">4</div>
+        <h5 class="fw-bold" style="color: var(--text);">Развитие</h5>
+        <p class="text-muted small">Узнай пробелы и расти в нужных направлениях</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="pt-5 pb-5" style="background: var(--bg);">
+  <div class="container">
+    <div class="cta-block">
+      <h2 class="fw-bold mb-3">
+        {% if user %}Готов найти следующую работу?{% else %}Готов узнать, каких навыков не хватает?{% endif %}
+      </h2>
+      <p class="mb-4 opacity-75">
+        {% if user %}
+          Твой профиль уже настроен. Переходи к подбору вакансий — это бесплатно.
+        {% else %}
+          Регистрация занимает меньше минуты. Всё бесплатно, без рекламы.
+        {% endif %}
+      </p>
+      {% if user %}
+        <a href="/vacancies" class="btn btn-light btn-lg px-5" style="color:#4f46e5; font-weight:600;">К вакансиям →</a>
+      {% else %}
+        <a href="/register" class="btn btn-light btn-lg px-5" style="color:#4f46e5; font-weight:600;">Начать →</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% endblock %}
