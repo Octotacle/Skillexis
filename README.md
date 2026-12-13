@@ -23,15 +23,18 @@
    cd skillexis
 
 2. Создайте и активируйте виртуальное окружение:
+   ```bash
     python -m venv .venv
     source .venv/bin/activate  # Для Windows: .venv\Scripts\activate
 
 3. Установите зависимости:
+   ```bash
     pip install -r requirements.txt
 
 4. Инициализируйте базу данных (при необходимости):
+   ```bash
     python reset_db.py
 
 5. Запустите сервер:
+   ```bash
     uvicorn main:app --reload
-
