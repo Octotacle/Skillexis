@@ -7,7 +7,7 @@
       <h2 class="fw-bold mb-1">Вакансии</h2>
       <p class="text-muted mb-0">
         Подобраны для {{ user.name }} · <span id="countBadge" class="fw-bold">0</span>
-        <span class="ms-2" style="cursor: pointer;" data-bs-toggle="tooltip" data-bs-placement="right" title="MatchScore рассчитывается индивидуально. Формула: (Сумма уровней ваших совпавших навыков / Общее кол-во требуемых навыков × 5) × 100%. Если указанный в вакансии опыт выше вашего, итоговый процент автоматически снижается.">
+        <span class="ms-2" style="cursor: pointer;" data-bs-toggle="tooltip" data-bs-placement="right" title="MatchScore рассчитывается индивидуально. Формула: (Сумма уровней ваших совпавших навыков, каждый не выше требуемого / Сумма требуемых уровней) × 100%. Если указанный в вакансии опыт выше вашего, итоговый процент автоматически снижается.">
           <i class="bi bi-info-circle text-primary" style="font-size: 1.1rem;"></i>
         </span>
       </p>
@@ -46,11 +46,11 @@
           </div>
           <div class="col-md-2">
             <label class="form-label">ЗП от (₽)</label>
-            <input type="number" id="salaryMin" class="form-control" placeholder="0">
+            <input type="number" id="salaryMin" class="form-control" placeholder="0" min="0">
           </div>
           <div class="col-md-2">
             <label class="form-label">ЗП до (₽)</label>
-            <input type="number" id="salaryMax" class="form-control" placeholder="200000">
+            <input type="number" id="salaryMax" class="form-control" placeholder="200000" min="0">
           </div>
           <div class="col-md-3">
             <label class="form-label">Регион</label>
@@ -75,11 +75,11 @@
   </div>
 
   <div id="vacanciesContainer" class="row"></div>
-  
+
   <div id="emptyState" class="text-center py-5 d-none">
     <i class="bi bi-search text-muted" style="font-size: 3rem;"></i>
-    <h5 class="text-muted mt-3">Ничего не найдено</h5>
-    <p class="text-muted small">Попробуйте изменить фильтры или снизить минимальное соответствие.</p>
+    <h5 class="text-muted mt-3" id="emptyTitle">Ничего не найдено</h5>
+    <p class="text-muted small" id="emptyText">Попробуйте изменить фильтры или снизить минимальное соответствие.</p>
   </div>
 
   <div class="text-center mt-4 mb-5">
@@ -103,7 +103,7 @@
       </div>
       <div class="modal-footer border-top-0">
         <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Закрыть</button>
-        <a href="#" id="modalLink" target="_blank" class="btn btn-primary px-4">Перейти к вакансии</a>
+        <a href="#" id="modalLink" target="_blank" rel="noopener" class="btn btn-primary px-4">Перейти к вакансии</a>
       </div>
     </div>
   </div>
@@ -117,6 +117,11 @@ let allVacancies = [];
 let currentPage = 1;
 let isLoading = false;
 
+// Тексты вакансий приходят из внешнего API — перед вставкой в HTML их нужно экранировать
+function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+
 function formatSalary(from, to) {
     if (!from && !to) return 'не указана';
     if (from && to) {
@@ -129,7 +134,7 @@ function formatSalary(from, to) {
 
 function formatDescription(text) {
     if (!text) return '<span class="text-muted">Описание отсутствует.</span>';
-    let html = text
+    let html = esc(text)
         .replace(/Требования:/gi, '<br><br><h6 class="fw-bold text-primary mt-3 mb-2">Требования:</h6>')
         .replace(/Обязанности:/gi, '<br><br><h6 class="fw-bold text-primary mt-3 mb-2">Обязанности:</h6>')
         .replace(/(?<!^|\n)(\d+\.\s)/g, '<br><span class="ms-2 fw-bold">$1</span>')
@@ -147,11 +152,11 @@ function renderVacancy(v, index) {
         warnBlock += `<span class="badge bg-warning text-dark me-2 mt-2"><i class="bi bi-exclamation-triangle me-1"></i>Нужен опыт от ${v.experience_years} лет</span>`;
     }
     if (v.education > 0 && v.user_edu < v.education) {
-        warnBlock += `<span class="badge bg-warning text-dark me-2 mt-2"><i class="bi bi-mortarboard me-1"></i>Нужно образование: ${EDU_LABELS[v.education]}</span>`;
+        warnBlock += `<span class="badge bg-warning text-dark me-2 mt-2"><i class="bi bi-mortarboard me-1"></i>Нужно образование: ${esc(EDU_LABELS[v.education])}</span>`;
     }
 
     const missingBlock = (v.missing && v.missing.length)
-        ? `<div class="alert alert-danger py-2 px-3 mb-0 mt-3 small text-break"><b>Не хватает:</b> ${v.missing.join('; ')}</div>`
+        ? `<div class="alert alert-danger py-2 px-3 mb-0 mt-3 small text-break"><b>Не хватает:</b> ${v.missing.map(esc).join('; ')}</div>`
         : `<div class="alert alert-success py-2 px-3 mb-0 mt-3 small"><i class="bi bi-check-circle me-1"></i>Все требуемые навыки есть</div>`;
 
     return `
@@ -160,15 +165,15 @@ function renderVacancy(v, index) {
                 <div class="card-body p-4">
                     <div class="d-flex justify-content-between align-items-start mb-2">
                         <div style="min-width: 0;" class="me-3">
-                            <h5 class="card-title mb-1 text-truncate" style="color:var(--primary); font-weight:700; font-size: 1.25rem;" title="${v.title}">${v.title}</h5>
-                            <h6 class="text-muted mb-0 text-truncate" title="${v.company}">${v.company}</h6>
+                            <h5 class="card-title mb-1 text-truncate" style="color:var(--primary); font-weight:700; font-size: 1.25rem;" title="${esc(v.title)}">${esc(v.title)}</h5>
+                            <h6 class="text-muted mb-0 text-truncate" title="${esc(v.company)}">${esc(v.company)}</h6>
                         </div>
                         <span class="badge ${scoreClass} fs-6 flex-shrink-0">${v.score}%</span>
                     </div>
                     <div class="d-flex flex-wrap gap-4 mb-2 mt-3 small">
                         <span><i class="bi bi-currency-exchange text-muted me-1"></i><b>Зарплата:</b> ${salaryStr}</span>
                         ${v.experience_years > 0 ? `<span><i class="bi bi-briefcase text-muted me-1"></i><b>Опыт:</b> от ${v.experience_years} лет</span>` : ''}
-                        ${v.region_name ? `<span><i class="bi bi-geo-alt text-muted me-1"></i><b>Регион:</b> ${v.region_name}</span>` : ''}
+                        ${v.region_name ? `<span><i class="bi bi-geo-alt text-muted me-1"></i><b>Регион:</b> ${esc(v.region_name)}</span>` : ''}
                     </div>
                     <div class="d-flex flex-wrap">${warnBlock}</div>
                     ${missingBlock}
@@ -181,7 +186,7 @@ function openModal(index) {
     const v = allVacancies[index];
     document.getElementById('modalTitle').innerText = v.title;
     document.getElementById('modalCompany').innerText = v.company;
-    
+
     document.getElementById('modalInfo').innerHTML = `
         <div class="col-md-4">
             <div class="p-3 bg-light rounded border">
@@ -198,19 +203,28 @@ function openModal(index) {
         <div class="col-md-4">
             <div class="p-3 bg-light rounded border">
                 <div class="text-muted small mb-1">Регион</div>
-                <div class="fw-bold text-truncate" title="${v.region_name}">${v.region_name}</div>
+                <div class="fw-bold text-truncate" title="${esc(v.region_name)}">${esc(v.region_name)}</div>
             </div>
         </div>
     `;
     document.getElementById('modalDescription').innerHTML = formatDescription(v.description);
-    document.getElementById('modalLink').href = v.url;
+    // ссылка только на http(s) — чтобы из данных не пришёл javascript:-адрес
+    const link = document.getElementById('modalLink');
+    if (v.url && /^https?:\/\//i.test(v.url)) { link.href = v.url; link.classList.remove('d-none'); }
+    else { link.removeAttribute('href'); link.classList.add('d-none'); }
     new bootstrap.Modal(document.getElementById('vacancyModal')).show();
+}
+
+function showEmpty(title, text) {
+    document.getElementById('emptyTitle').textContent = title;
+    document.getElementById('emptyText').textContent = text;
+    document.getElementById('emptyState').classList.remove('d-none');
 }
 
 async function loadVacancies(reset = true) {
     if (isLoading) return;
     isLoading = true;
-    
+
     const spinner = document.getElementById('loadingSpinner');
     const container = document.getElementById('vacanciesContainer');
     const btn = document.getElementById('loadMoreBtn');
@@ -231,8 +245,8 @@ async function loadVacancies(reset = true) {
     params.set('min_score', document.getElementById('minScore').value);
     params.set('show_insufficient_exp', document.getElementById('showExp').checked ? 'on' : '');
     params.set('show_insufficient_edu', document.getElementById('showEdu').checked ? 'on' : '');
-    params.set('salary_min', document.getElementById('salaryMin').value || 0);
-    params.set('salary_max', document.getElementById('salaryMax').value || 0);
+    params.set('salary_min', Math.max(0, parseInt(document.getElementById('salaryMin').value) || 0));
+    params.set('salary_max', Math.max(0, parseInt(document.getElementById('salaryMax').value) || 0));
     params.set('search', document.getElementById('searchQuery').value);
     params.set('region', document.getElementById('regionSelect').value);
     params.set('page', currentPage);
@@ -241,22 +255,22 @@ async function loadVacancies(reset = true) {
     try {
         const res = await fetch('/api/vacancies?' + params.toString());
         if (res.status === 401) { window.location.href = '/login'; return; }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        
+
         const newVacs = data.vacancies || [];
         const startIndex = allVacancies.length;
         allVacancies = allVacancies.concat(newVacs);
 
         document.getElementById('countBadge').textContent = `найдено ${data.total}`;
-        
+
         const html = newVacs.map((v, i) => renderVacancy(v, startIndex + i)).join('');
         container.insertAdjacentHTML('beforeend', html);
-        
-        spinner.classList.add('d-none');
+
         container.classList.remove('d-none');
-        
+
         if (allVacancies.length === 0) {
-            document.getElementById('emptyState').classList.remove('d-none');
+            showEmpty('Ничего не найдено', 'Попробуйте изменить фильтры или снизить минимальное соответствие.');
         }
 
         if (currentPage < data.pages) {
@@ -265,7 +279,11 @@ async function loadVacancies(reset = true) {
             btn.classList.add('d-none');
         }
         currentPage++;
+    } catch (e) {
+        btn.classList.add('d-none');
+        if (allVacancies.length === 0) showEmpty('Не удалось загрузить вакансии', 'Проверьте соединение и попробуйте ещё раз.');
     } finally {
+        spinner.classList.add('d-none');
         isLoading = false;
         btn.innerHTML = 'Показать ещё';
         btn.disabled = false;

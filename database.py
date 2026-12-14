@@ -5,7 +5,8 @@ import datetime
 
 # На Fly.io база лежит на томе /data, локально — рядом с кодом.
 # Можно переопределить переменной окружения DATABASE_PATH.
-_DEFAULT_DB = "/data/job_platform.db" if os.path.isdir("/data") else "job_platform.db"
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_DEFAULT_DB = "/data/job_platform.db" if os.path.isdir("/data") else os.path.join(_HERE, "job_platform.db")
 DATABASE_PATH = os.environ.get("DATABASE_PATH", _DEFAULT_DB)
 DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
 
@@ -59,5 +60,11 @@ class VacancySkill(Base):
     vacancy_id = Column(Integer, ForeignKey("vacancies.id"), index=True)
     skill_id = Column(Integer, ForeignKey("skills.id"), index=True)
     min_level = Column(Integer, default=3)
+
+class AppMeta(Base):
+    """Служебные отметки, например какие миграции данных уже выполнены."""
+    __tablename__ = "app_meta"
+    key = Column(String, primary_key=True)
+    value = Column(String)
 
 Base.metadata.create_all(bind=engine)

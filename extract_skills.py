@@ -1,4 +1,50 @@
+import re
 from database import SessionLocal, Vacancy, Skill, VacancySkill
+
+# Синонимы, которые дают ложные срабатывания даже как отдельные слова.
+# «го» — разговорное слово, к языку Go отношения не имеет.
+BAD_ALIASES = {"Go": {"го"}}
+
+_CYR = "а-яё"
+# Окончания, которые отрезаются от русских синонимов перед поиском (длинные — первыми)
+_ENDINGS = ("ами", "ями", "ого", "его", "ому", "ему", "ыми", "ими",
+            "ий", "ый", "ой", "ая", "яя", "ое", "ее", "ые", "ие", "ов", "ев",
+            "а", "я", "о", "е", "ы", "и", "ь", "й", "у", "ю")
+
+
+def _word_pattern(word: str) -> str:
+    """Регулярка для одного слова синонима.
+    Английские слова и короткие русские ищутся целиком (после них допустимы цифры: html5, python3).
+    Длинные русские слова — по основе с окончанием до 3 букв, чтобы находились падежи:
+    «архитектура» → архитектуры, архитектурой; но «тесты» не совпадёт с «тестовое»."""
+    if re.fullmatch(f"[{_CYR}]+", word) and len(word) >= 5:
+        stem = word
+        for end in _ENDINGS:
+            if word.endswith(end) and len(word) - len(end) >= 4:
+                stem = word[: -len(end)]
+                break
+        return re.escape(stem) + f"[{_CYR}]{{0,3}}"
+    return re.escape(word)
+
+
+def alias_regex(aliases):
+    parts = []
+    for alias in sorted(aliases, key=len, reverse=True):
+        words = alias.split()
+        parts.append(r"\s+".join(_word_pattern(w) for w in words))
+    # слева — не буква/цифра/«+»/«#», справа — не буква/«+»/«#» (цифры можно: css3, vue3)
+    return re.compile(r"(?<![\w+#])(?:" + "|".join(parts) + r")(?![^\W\d]|[+#])", re.IGNORECASE)
+
+
+def skill_aliases(skill):
+    bad = BAD_ALIASES.get(skill.name, set())
+    return [a.strip().lower() for a in (skill.aliases or "").split(",") if a.strip() and a.strip().lower() not in bad]
+
+
+def find_skills(text, compiled):
+    """compiled: список (skill_id, regex). Возвращает id навыков, найденных в тексте."""
+    return [sid for sid, rx in compiled if rx.search(text)]
+
 
 def seed_skills():
     db = SessionLocal()
@@ -27,44 +73,47 @@ def seed_skills():
     ]
 
     for name, aliases in skills_data:
-        skill = Skill(name=name, aliases=aliases)
-        db.add(skill)
-    
+        db.add(Skill(name=name, aliases=aliases))
+
     db.commit()
     db.close()
     print(f"Справочник заполнен: добавлено {len(skills_data)} навыков.")
 
-def extract_skills_from_vacancies():
-    db = SessionLocal()
-    skills = db.query(Skill).all()
-    vacancies = db.query(Vacancy).all()
-    
-    print(f"Начинаем анализ {len(vacancies)} вакансий...")
-    total_links = 0
 
-    for vac in vacancies:
-        text_to_search = (vac.description or "").lower()
-        for skill in skills:
-            aliases = [a.strip().lower() for a in skill.aliases.split(",")]
-            found = False
-            for alias in aliases:
-                if alias in text_to_search:
-                    found = True
-                    break
-            if found:
-                existing = db.query(VacancySkill).filter_by(vacancy_id=vac.id, skill_id=skill.id).first()
-                if not existing:
-                    link = VacancySkill(vacancy_id=vac.id, skill_id=skill.id)
-                    db.add(link)
-                    total_links += 1
+def extract_skills_from_vacancies(db=None):
+    """Полностью пересобирает связи «вакансия — навык».
+    Старые связи удаляются, иначе ложные совпадения прошлых запусков остались бы навсегда.
+    Ищем в названии и в описании вакансии."""
+    own = db is None
+    db = db or SessionLocal()
+    try:
+        compiled = [(s.id, alias_regex(skill_aliases(s))) for s in db.query(Skill).all() if skill_aliases(s)]
+        vacancies = db.query(Vacancy.id, Vacancy.title, Vacancy.description).all()
+        print(f"Начинаем анализ {len(vacancies)} вакансий...")
 
-    db.commit()
-    db.close()
-    print(f"Готово! Найдено и добавлено {total_links} связей между вакансиями и навыками.")
+        db.query(VacancySkill).delete(synchronize_session=False)
+        links = []
+        for vac_id, title, description in vacancies:
+            text = f"{title or ''}\n{description or ''}".lower()
+            for sid in find_skills(text, compiled):
+                links.append({"vacancy_id": vac_id, "skill_id": sid})
+        if links:
+            db.bulk_insert_mappings(VacancySkill, links)
+        db.commit()
+        print(f"Готово! Найдено {len(links)} связей между вакансиями и навыками.")
+        return len(links)
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        if own:
+            db.close()
+
 
 def main():
     seed_skills()
     extract_skills_from_vacancies()
+
 
 if __name__ == "__main__":
     main()

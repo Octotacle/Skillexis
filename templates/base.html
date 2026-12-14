@@ -46,13 +46,13 @@
             transition: background-color 0.3s, color 0.3s;
         }
         main { flex: 1; }
-        .navbar-app { 
-            background: var(--nav-bg); 
-            border-bottom: 1px solid var(--border); 
-            padding: 0.75rem 0; 
-            position: sticky; 
-            top: 0; 
-            z-index: 1030; 
+        .navbar-app {
+            background: var(--nav-bg);
+            border-bottom: 1px solid var(--border);
+            padding: 0.75rem 0;
+            position: sticky;
+            top: 0;
+            z-index: 1030;
             box-shadow: 0 2px 10px rgba(0,0,0,0.05);
         }
         .navbar-app .navbar-brand { font-weight: 800; color: var(--primary) !important; font-size: 1.35rem; letter-spacing: -0.02em; }
@@ -64,17 +64,17 @@
         .vacancy-card { transition: transform .15s, box-shadow .15s; }
         .vacancy-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1) !important; }
         .form-control, .form-select {
-            background-color: var(--input-bg) !important; 
+            background-color: var(--input-bg) !important;
             color: var(--input-text) !important;
             border: 1px solid var(--border) !important;
         }
         .form-control:focus, .form-select:focus {
-            border-color: var(--primary) !important; 
+            border-color: var(--primary) !important;
             box-shadow: 0 0 0 3px rgba(79,70,229,0.2) !important;
         }
         [data-theme="dark"] .form-control::placeholder { color: #64748b !important; }
         label { background: transparent !important; color: var(--text) !important; }
-        [data-theme="dark"] .ts-wrapper .ts-control, 
+        [data-theme="dark"] .ts-wrapper .ts-control,
         [data-theme="dark"] .ts-dropdown {
             background-color: var(--input-bg) !important;
             color: var(--text) !important;
@@ -119,8 +119,8 @@
 <nav class="navbar navbar-app">
   <div class="container d-flex align-items-center">
     <a class="navbar-brand d-flex align-items-center" href="/">
-        <img src="/static/logo.svg" alt="Логотип" style="height: 32px;" class="me-2"> 
-        Skillexis 
+        <img src="/static/logo.svg" alt="Логотип" style="height: 32px;" class="me-2">
+        Skillexis
     </a>
     <div class="ms-auto d-flex align-items-center">
       {% if user %}

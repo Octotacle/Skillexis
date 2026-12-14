@@ -35,51 +35,69 @@ async def get_total_count(text: str) -> int:
 async def fetch_page(text: str, offset: int) -> dict | None:
     return await _get_json({"text": text, "limit": PAGE_SIZE, "offset": offset})
 
-def save_to_db(data: dict) -> int:
+def parse_education(edu_str) -> int:
+    """Текст требования к образованию из API → код из EDU_LABELS.
+    Порядок проверок важен: «Высшее образование — подготовка кадров высшей квалификации»
+    содержит слово «высшее», но это аспирантура."""
+    if not edu_str:
+        return 0
+    s = str(edu_str).lower()
+    if "аспирант" in s or "высшей квалификации" in s: return 4
+    if "магистр" in s or "специалитет" in s: return 3
+    if "бакалавр" in s or "высшее" in s: return 2
+    if "среднее профессиональное" in s or "среднее специальное" in s: return 1
+    return 0  # «Общее образование», «Не указано», «Требования не предъявляются»
+
+
+def _int_or_none(value):
+    try:
+        return int(float(value)) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def save_to_db(data: dict, seen: set | None = None) -> int:
+    """Сохраняет новые вакансии со страницы ответа. В seen складываются id всех вакансий,
+    которые пришли из API (и новых, и уже известных) — по ним потом удаляются устаревшие."""
     db = SessionLocal()
     saved = 0
-    vacancies = data.get("results", {}).get("vacancies", []) or []
-    
-    for item in vacancies:
-        vac = item.get("vacancy", {})
-        ext_id = vac.get("id")
-        if not ext_id: continue
+    vacancies = ((data or {}).get("results") or {}).get("vacancies") or []
+    try:
+        for item in vacancies:
+            vac = (item or {}).get("vacancy") or {}
+            ext_id = vac.get("id")
+            if not ext_id:
+                continue
+            if seen is not None:
+                seen.add(ext_id)
 
-        if db.query(Vacancy).filter(Vacancy.external_id == ext_id, Vacancy.source == "trudvsem").first():
-            continue
+            if db.query(Vacancy.id).filter(Vacancy.external_id == ext_id, Vacancy.source == "trudvsem").first():
+                continue
 
-        try: salary_from = int(vac.get("salary_min")) if vac.get("salary_min") else None
-        except: salary_from = None
-        try: salary_to = int(vac.get("salary_max")) if vac.get("salary_max") else None
-        except: salary_to = None
-
-        req = vac.get("requirement", {})
-        experience_years = int(req.get("experience", 0) or 0) if isinstance(req, dict) else 0
-        edu_str = req.get("education") if isinstance(req, dict) else None
-        
-        edu_val = 0
-        if edu_str:
-            s = edu_str.lower()
-            if "бакалавр" in s: edu_val = 2
-            elif "магистр" in s or "специалитет" in s: edu_val = 3
-            elif "аспирант" in s: edu_val = 4
-            elif "среднее" in s: edu_val = 1
-
-        new_vac = Vacancy(
-            source="trudvsem", external_id=ext_id,
-            title=vac.get("job-name"), company=vac.get("company", {}).get("name"),
-            region_name=vac.get("region", {}).get("name"),
-            salary_from=salary_from, salary_to=salary_to,
-            description=f"Требования: {vac.get('requirements', '')} Обязанности: {vac.get('duty', '')}".strip(),
-            url=vac.get("vac_url"), raw_json=json.dumps(item, ensure_ascii=False),
-            experience_years=experience_years, education=edu_val
-        )
-        db.add(new_vac)
-        saved += 1
-    db.commit(); db.close()
+            req = vac.get("requirement") if isinstance(vac.get("requirement"), dict) else {}
+            db.add(Vacancy(
+                source="trudvsem", external_id=ext_id,
+                title=vac.get("job-name"),
+                company=(vac.get("company") or {}).get("name"),
+                region_name=(vac.get("region") or {}).get("name"),
+                salary_from=_int_or_none(vac.get("salary_min")),
+                salary_to=_int_or_none(vac.get("salary_max")),
+                description=f"Требования: {vac.get('requirements', '')} Обязанности: {vac.get('duty', '')}".strip(),
+                url=vac.get("vac_url"), raw_json=json.dumps(item, ensure_ascii=False),
+                experience_years=_int_or_none(req.get("experience")) or 0,
+                education=parse_education(req.get("education")),
+            ))
+            db.flush()  # чтобы повтор той же вакансии на странице нашёлся запросом выше
+            saved += 1
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
     return saved
 
-async def main():
+async def main(seen: set | None = None):
     grand_total = 0
     for text in SEARCH_TEXTS:
         print(f"\nИщем по запросу: «{text}»...")
@@ -89,7 +107,7 @@ async def main():
         for page_idx in range(pages):
             data = await fetch_page(text, page_idx)
             if data:
-                saved = save_to_db(data)
+                saved = save_to_db(data, seen)
                 grand_total += saved
             await asyncio.sleep(REQUEST_DELAY)
     print(f"\nСбор завершён. Добавлено новых: {grand_total}")

@@ -1,8 +1,5 @@
 {% extends "base.html" %}
 {% block title %}Профиль — Skillexis{% endblock %}
-{% block head %}
-<link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
-{% endblock %}
 {% block content %}
 <div class="container py-4">
 
@@ -193,7 +190,7 @@
               <option value="{{ s.id }}">{{ s.name }}</option>
             {% endfor %}
           </select>
-          
+
           <label class="form-label fw-semibold">Уровень владения</label>
           <div class="level-picker justify-content-center">
             {% for i in range(1,6) %}
@@ -211,8 +208,9 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
 <script>
 function stepExp(delta) {
     const input = document.getElementById('expInput');
@@ -249,7 +247,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.level-picker').forEach(picker => {
         const input = picker.querySelector('input[type="hidden"]');
         const initialValue = parseInt(input.value) || 3;
-        
+
         const dots = picker.querySelectorAll('.level-dot');
         dots.forEach((dot, index) => {
             if (index < initialValue) dot.classList.add('filled');
@@ -257,6 +255,4 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 </script>
-{% endblock %}
-
 {% endblock %}

@@ -11,3 +11,4 @@ job_platform.db
 
 .DS_Store
 Thumbs.db
+secret_key

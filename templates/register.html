@@ -11,27 +11,27 @@
           <form method="post">
             <div class="mb-3">
               <label class="form-label">Имя</label>
-              <input class="form-control" name="name" required placeholder="Иван Студентов">
+              <input class="form-control" name="name" required maxlength="100" placeholder="Иван Студентов" value="{{ form.name }}">
             </div>
             <div class="mb-3">
               <label class="form-label">Email</label>
-              <input class="form-control" type="email" name="email" required placeholder="you@example.com">
+              <input class="form-control" type="email" name="email" required maxlength="254" placeholder="you@example.com" value="{{ form.email }}">
             </div>
             <div class="mb-3">
               <label class="form-label">Пароль</label>
-              <input class="form-control" type="password" name="password" required minlength="6">
+              <input class="form-control" type="password" name="password" required minlength="6" maxlength="128">
             </div>
             <div class="mb-3">
               <label class="form-label">Образование</label>
               <select class="form-select" name="education">
                 {% for val, label in edu_labels.items() %}
-                  <option value="{{ val }}" {% if val == 1 %}selected{% endif %}>{{ label }}</option>
+                  <option value="{{ val }}" {% if val == form.education %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
               </select>
             </div>
             <div class="mb-4">
               <label class="form-label">Опыт работы в IT (лет)</label>
-              <input class="form-control" type="number" name="experience_years" min="0" max="30" value="0">
+              <input class="form-control" type="number" name="experience_years" min="0" max="50" value="{{ form.experience_years }}">
             </div>
             <button class="btn btn-primary w-100 py-2">Создать аккаунт</button>
           </form>
