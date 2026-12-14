@@ -4,6 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from starlette.middleware.sessions import SessionMiddleware
 from database import SessionLocal, Vacancy, VacancySkill, Skill, User, UserSkill
+from sqlalchemy.orm import defer, load_only
 from collections import Counter
 import hashlib, os
 import math
@@ -74,42 +75,55 @@ def verify_password(p: str, h: str) -> bool:
     except Exception:
         return False
 
+class ScoringData:
+    def __init__(self, user_id, db):
+        self.skill_names = {s_id: name for s_id, name in db.query(Skill.id, Skill.name)}
+        self.user_skills = {s_id: lvl for s_id, lvl in
+                            db.query(UserSkill.skill_id, UserSkill.level)
+                              .filter(UserSkill.user_id == user_id)}
+        self.vac_skills = {}
+        for vac_id, s_id, min_level in (db.query(VacancySkill.vacancy_id,
+                                                  VacancySkill.skill_id,
+                                                  VacancySkill.min_level)
+                                          .order_by(VacancySkill.id)):
+            self.vac_skills.setdefault(vac_id, []).append((s_id, min_level))
+
+    def score(self, user, vac):
+        vac_skills = self.vac_skills.get(vac.id)
+        if not vac_skills:
+            return None, []
+
+        total_required = 0
+        matched = 0
+        missing = []
+        for skill_id, min_level in vac_skills:
+            name = self.skill_names.get(skill_id)
+            if name is None: continue
+            m = min_level or 3
+            total_required += m
+            ul = self.user_skills.get(skill_id, 0)
+            matched += min(ul, m)
+            if ul == 0:
+                missing.append(name)
+            elif ul < m:
+                missing.append(f"{name} (нужно {m}, у вас {ul})")
+
+        if total_required == 0:
+            return None, []
+
+        base = matched / total_required * 100
+        vac_exp = vac.experience_years or 0
+        user_exp = user.experience_years or 0
+        exp_penalty = min(1.0, (user_exp + 1) / (vac_exp + 1))
+        return round(base * exp_penalty, 1), missing
+
+
 def calculate_match_score(user_id, vacancy_id, db):
     user = db.query(User).filter(User.id == user_id).first()
     vac = db.query(Vacancy).filter(Vacancy.id == vacancy_id).first()
     if not user or not vac:
         return None, []
-
-    vac_skills = db.query(VacancySkill).filter(VacancySkill.vacancy_id == vacancy_id).all()
-    if not vac_skills:
-        return None, []
-
-    user_skills = {us.skill_id: us.level for us in
-                   db.query(UserSkill).filter(UserSkill.user_id == user_id).all()}
-
-    total_required = 0
-    matched = 0
-    missing = []
-    for vs in vac_skills:
-        skill = db.query(Skill).filter(Skill.id == vs.skill_id).first()
-        if not skill: continue
-        m = vs.min_level or 3
-        total_required += m
-        ul = user_skills.get(vs.skill_id, 0)
-        matched += min(ul, m)
-        if ul == 0:
-            missing.append(skill.name)
-        elif ul < m:
-            missing.append(f"{skill.name} (нужно {m}, у вас {ul})")
-
-    if total_required == 0:
-        return None, []
-
-    base = matched / total_required * 100
-    vac_exp = vac.experience_years or 0
-    user_exp = user.experience_years or 0
-    exp_penalty = min(1.0, (user_exp + 1) / (vac_exp + 1))
-    return round(base * exp_penalty, 1), missing
+    return ScoringData(user_id, db).score(user, vac)
 
 def get_current_user(request: Request):
     uid = request.session.get("user_id")
@@ -120,19 +134,23 @@ def get_current_user(request: Request):
     return u
 
 def get_recommendations(user_id, db):
-    user_skill_ids = {us.skill_id for us in db.query(UserSkill).filter_by(user_id=user_id).all()}
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        return []
+    data = ScoringData(user_id, db)
     counter = Counter()
-    for vac in db.query(Vacancy).all():
-        score, _ = calculate_match_score(user_id, vac.id, db)
+    # Для подсчёта нужны только id и опыт — тяжёлые описания не грузим.
+    for vac in db.query(Vacancy).options(load_only(Vacancy.id, Vacancy.experience_years)):
+        score, _ = data.score(user, vac)
         if score and score >= 30:
-            for vs in db.query(VacancySkill).filter_by(vacancy_id=vac.id).all():
-                if vs.skill_id not in user_skill_ids:
-                    counter[vs.skill_id] += 1
+            for skill_id, _lvl in data.vac_skills.get(vac.id, []):
+                if skill_id not in data.user_skills:
+                    counter[skill_id] += 1
     result = []
     for skill_id, cnt in counter.most_common(5):
-        skill = db.query(Skill).filter_by(id=skill_id).first()
-        if skill:
-            result.append({"name": skill.name, "count": cnt})
+        name = data.skill_names.get(skill_id)
+        if name:
+            result.append({"name": name, "count": cnt})
     return result
 
 @app.get("/", response_class=HTMLResponse)
@@ -178,9 +196,10 @@ def api_vacancies(
     show_exp_flag = show_insufficient_exp == "on"
     show_edu_flag = show_insufficient_edu == "on"
 
+    data = ScoringData(user.id, db)
     results = []
-    for vac in db.query(Vacancy).all():
-        if db.query(VacancySkill).filter_by(vacancy_id=vac.id).count() == 0:
+    for vac in db.query(Vacancy).options(defer(Vacancy.raw_json)):
+        if vac.id not in data.vac_skills:
             continue
         if not show_edu_flag and (user.education or 0) < (vac.education or 0):
             continue
@@ -203,7 +222,7 @@ def api_vacancies(
         if region and vac.region_name != region:
             continue
 
-        score, missing = calculate_match_score(user.id, vac.id, db)
+        score, missing = data.score(user, vac)
         if score is None or score < min_score:
             continue
 

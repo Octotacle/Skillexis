@@ -3,8 +3,11 @@ from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, F
 from sqlalchemy.orm import declarative_base, sessionmaker
 import datetime
 
-DATABASE_PATH = os.environ.get("DATABASE_PATH", "job_platform.db")
-DATABASE_URL = "sqlite:////data/job_platform.db"
+# На Fly.io база лежит на томе /data, локально — рядом с кодом.
+# Можно переопределить переменной окружения DATABASE_PATH.
+_DEFAULT_DB = "/data/job_platform.db" if os.path.isdir("/data") else "job_platform.db"
+DATABASE_PATH = os.environ.get("DATABASE_PATH", _DEFAULT_DB)
+DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
 
 engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

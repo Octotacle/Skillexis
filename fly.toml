@@ -1,12 +1,16 @@
-# fly.toml app configuration file generated for job-platform-satin-wind-8567 on 2026-12-14T03:41:42+03:00
+# fly.toml app configuration file generated for skillexis on 2026-12-14T03:46:49+03:00
 #
 # See https://docs.fly.io/reference/configuration for information about how to use this file.
 #
 
-app = 'job-platform-satin-wind-8567'
+app = 'skillexis'
 primary_region = 'fra'
 
 [build]
+[[mounts]]
+  source = 'skillexis_data'
+  destination = '/data'
+
 [http_service]
   internal_port = 8080
   force_https = true
@@ -17,9 +21,4 @@ primary_region = 'fra'
 
 [[vm]]
   memory = '1gb'
-  cpu_kind = 'shared'
   cpus = 1
-
-[[mounts]]
-  source = "skillexis_data"
-  destination = "/data"
