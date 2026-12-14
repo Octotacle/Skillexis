@@ -51,28 +51,10 @@ async def update_database():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    scheduler = AsyncIOScheduler()
-    scheduler.add_job(update_database, 'interval', hours=12)
-    scheduler.start()
-
-    needs_update = False
-    if os.path.exists(LAST_PARSE_FILE):
-        with open(LAST_PARSE_FILE, "r") as f:
-            last_time = float(f.read().strip())
-            if time.time() - last_time > 43200:
-                needs_update = True
-    else:
-        needs_update = True
-
-    if needs_update:
-        print("База данных устарела или отсутствует. Запускаем фоновое обновление...")
-        asyncio.create_task(update_database())
-    else:
-        print("База данных актуальна. Обновление не требуется.")
-
+    # Автообновление отключено. Сервер использует базу данных, загруженную вручную.
+    print("✅ Сервер запущен. Автообновление отключено. Используется загруженная база.")
     yield
-
-    scheduler.shutdown()
+    # При выключении ничего останавливать не нужно
 
 app = FastAPI(title="Skillexis", lifespan=lifespan)
 app.add_middleware(SessionMiddleware, secret_key=os.getenv("SECRET_KEY", "local-dev-key-123"))

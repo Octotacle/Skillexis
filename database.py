@@ -4,7 +4,7 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 import datetime
 
 DATABASE_PATH = os.environ.get("DATABASE_PATH", "job_platform.db")
-DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
+DATABASE_URL = "sqlite:////data/job_platform.db"
 
 engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
