@@ -1,16 +1,9 @@
-# flyctl launch added from .gitignore
-**/.venv
-**/venv
-
-**/__pycache__
-**/*.pyc
-
-**/.vscode
-**/.idea
-
-**/job_platform.db
-
-**/.DS_Store
-**/Thumbs.db
-fly.toml
-.git
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.db
+last_parse.txt
+.git/
+.vscode/
+.idea/

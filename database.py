@@ -3,8 +3,8 @@ from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, F
 from sqlalchemy.orm import declarative_base, sessionmaker
 import datetime
 
-DATA_DIR = "/data" if os.path.exists("/data") else "."
-DATABASE_URL = f"sqlite:///{DATA_DIR}/job_platform.db"
+DATABASE_PATH = os.environ.get("DATABASE_PATH", "job_platform.db")
+DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
 
 engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
